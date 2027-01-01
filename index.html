@@ -1,0 +1,194 @@
+<!--
+Copyright (C) 2024 The Qt Company Ltd.
+SPDX-License-Identifier: LicenseRef-Qt-Commercial OR GPL-3.0-only
+-->
+
+<!doctype html>
+<html lang="en-us">
+  <head>
+  
+<style>
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100dvw !important;
+    height: 100dvh !important;
+    overflow: hidden !important;
+    background-color: #0f172a !important;
+    touch-action: none !important;
+    overscroll-behavior: none !important;
+    user-select: none !important;
+    -webkit-user-select: none !important;
+    -webkit-touch-callout: none !important;
+  }
+  #screen, #qtcanvas, canvas {
+    width: 100% !important;
+    height: 100% !important;
+    touch-action: none !important;
+    outline: none !important;
+  }
+</style>
+<script>
+(function () {
+  var isMobile = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+    ('ontouchstart' in window && Math.min(window.screen.width || 9999, window.screen.height || 9999) <= 900) ||
+    /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i.test(navigator.userAgent || '');
+
+  // 1. Bloquer DEFINITIVEMENT le clavier virtuel sur mobile (y compris dans les Shadow DOM de Qt 6.8)
+  if (isMobile) {
+    var origSetAttr = Element.prototype.setAttribute;
+    Element.prototype.setAttribute = function (name, value) {
+      if (String(name).toLowerCase() === 'contenteditable' && String(value).toLowerCase() !== 'false') {
+        origSetAttr.call(this, 'inputmode', 'none');
+        return;
+      }
+      return origSetAttr.call(this, name, value);
+    };
+
+    var ceDesc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'contentEditable');
+    if (ceDesc && ceDesc.set) {
+      Object.defineProperty(HTMLElement.prototype, 'contentEditable', {
+        configurable: true,
+        get: ceDesc.get,
+        set: function (val) {
+          if (String(val).toLowerCase() === 'false' || String(val).toLowerCase() === 'inherit') {
+            ceDesc.set.call(this, val);
+          }
+        }
+      });
+    }
+
+    var origFocus = HTMLElement.prototype.focus;
+    HTMLElement.prototype.focus = function () {
+      var tag = this.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || this.isContentEditable || this.getAttribute('contenteditable') === 'true') {
+        origSetAttr.call(this, 'inputmode', 'none');
+        origSetAttr.call(this, 'readonly', 'readonly');
+        return;
+      }
+      return origFocus.apply(this, arguments);
+    };
+
+    document.addEventListener('focusin', function (e) {
+      var el = e.target;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) {
+        el.blur();
+      }
+    }, true);
+  }
+
+  // 2. Synchroniser la vraie taille d'ecran (portrait, paysage, barre d'adresse, plein ecran)
+  var resizing = false;
+  function syncViewport(triggerResize) {
+    if (resizing) return;
+    resizing = true;
+    var vv = window.visualViewport;
+    var w = Math.round(vv ? vv.width : window.innerWidth);
+    var h = Math.round(vv ? vv.height : window.innerHeight);
+    if (w > 0 && h > 0) {
+      document.documentElement.style.width = w + 'px';
+      document.documentElement.style.height = h + 'px';
+      if (document.body) {
+        document.body.style.width = w + 'px';
+        document.body.style.height = h + 'px';
+      }
+      var screenEl = document.getElementById('screen') || document.getElementById('qtcanvas');
+      if (screenEl) {
+        screenEl.style.width = w + 'px';
+        screenEl.style.height = h + 'px';
+      }
+      if (triggerResize) {
+        window.dispatchEvent(new Event('resize'));
+      }
+    }
+    setTimeout(function () { resizing = false; }, 35);
+  }
+
+  function scheduleSync() {
+    syncViewport(true);
+    setTimeout(function () { syncViewport(true); }, 100);
+    setTimeout(function () { syncViewport(true); }, 320);
+  }
+
+  window.addEventListener('load', scheduleSync);
+  window.addEventListener('resize', function () { syncViewport(false); });
+  window.addEventListener('orientationchange', scheduleSync);
+  document.addEventListener('fullscreenchange', scheduleSync);
+  document.addEventListener('webkitfullscreenchange', scheduleSync);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', function () { syncViewport(true); });
+  }
+})();
+</script>
+
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+
+    <!--Set visual viewport size for mobile devices to the device size,
+        witch results in a scale of 1 and a 1:1 mapping between CSS pixels
+        and Qt device independent pixels. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+
+    <title>Conception_Application_Bipbips_Landing</title>
+    <style>
+      /* Make the html body cover the entire (visual) viewport with no scroll bars. */
+      html, body { padding: 0; margin: 0; overflow: hidden; height: 100% }
+      #screen { width: 100%; height: 100%; }
+    </style>
+  </head>
+  <body onload="init()">
+    <figure style="overflow:visible;" id="qtspinner">
+      <center style="margin-top:1.5em; line-height:150%">
+        <img src="qtlogo.svg" width="320" height="200" style="display:block"></img>
+        <strong>Qt for WebAssembly: Conception_Application_Bipbips_Landing</strong>
+        <div id="qtstatus"></div>
+        <noscript>JavaScript is disabled. Please enable JavaScript to use this application.</noscript>
+      </center>
+    </figure>
+    <div id="screen"></div>
+
+    <script type="text/javascript">
+        async function init()
+        {
+            const spinner = document.querySelector('#qtspinner');
+            const screen = document.querySelector('#screen');
+            const status = document.querySelector('#qtstatus');
+
+            const showUi = (ui) => {
+                [spinner, screen].forEach(element => element.style.display = 'none');
+                if (screen === ui)
+                    screen.style.position = 'default';
+                ui.style.display = 'block';
+            }
+
+            try {
+                showUi(spinner);
+                status.innerHTML = 'Loading...';
+
+                const instance = await qtLoad({
+                    qt: {
+                        onLoaded: () => showUi(screen),
+                        onExit: exitData =>
+                        {
+                            status.innerHTML = 'Application exit';
+                            status.innerHTML +=
+                                exitData.code !== undefined ? ` with code ${exitData.code}` : '';
+                            status.innerHTML +=
+                                exitData.text !== undefined ? ` (${exitData.text})` : '';
+                            showUi(spinner);
+                        },
+                        entryFunction: window.Conception_Application_Bipbips_Landing_entry,
+                        containerElements: [screen],
+                        
+                    }
+                });
+            } catch (e) {
+                console.error(e);
+                console.error(e.stack);
+            }
+        }
+    </script>
+    <script src="Conception_Application_Bipbips_Landing.js"></script>
+    <script type="text/javascript" src="qtloader.js"></script>
+  </body>
+</html>
